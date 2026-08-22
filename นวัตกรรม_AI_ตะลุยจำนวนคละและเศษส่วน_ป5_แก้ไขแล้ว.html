@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ตะลุยโจทย์การคูณทศนิยม ป.5</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:"Tahoma","Noto Sans Thai",sans-serif;
+  background:linear-gradient(135deg,#fbe5f4,#e8e2ff,#fff3cf);
+  min-height:100vh;color:#27324a;
+}
+.app{max-width:850px;margin:auto;padding:18px}
+.header{
+  background:linear-gradient(135deg,#f8b5d8,#e9d7ff);
+  border-radius:28px;padding:22px 20px;margin-bottom:18px;
+  box-shadow:0 8px 22px #0001;
+}
+.header h1{margin:0;color:#e32180;font-size:clamp(27px,7vw,48px)}
+.header p{margin:7px 0 0;font-size:17px;color:#555}
+.badges{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.badge{background:white;border-radius:25px;padding:9px 16px;font-weight:bold}
+.card{
+  background:#fff;border-radius:28px;padding:25px;
+  box-shadow:0 8px 25px #00000012;margin-bottom:18px;
+}
+.center{text-align:center}
+h2{font-size:clamp(28px,7vw,42px);margin:8px 0 5px}
+.subtitle{color:#777;margin-bottom:25px}
+input{
+  width:100%;padding:15px 17px;border:2px solid #e6e6ef;
+  border-radius:16px;font-size:18px;margin:7px 0;outline:none;
+}
+input:focus{border-color:#ec58a0}
+.info-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.mode{
+  border:0;width:100%;padding:20px;margin:10px 0;border-radius:22px;
+  color:white;font-size:22px;font-weight:bold;text-align:left;
+  cursor:pointer;box-shadow:0 5px 0 #0002;transition:.15s;
+}
+.mode:hover{transform:translateY(-2px)}
+.mode:active{transform:translateY(2px);box-shadow:0 2px 0 #0002}
+.pink{background:linear-gradient(135deg,#ed3d91,#ff7192)}
+.green{background:linear-gradient(135deg,#16bb91,#18cfa8)}
+.purple{background:linear-gradient(135deg,#5d68ed,#aa4ce8)}
+.mode small{display:block;font-size:14px;font-weight:normal;opacity:.9;margin-top:5px}
+.topbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.pill{background:#f3f1ff;padding:10px 16px;border-radius:20px;font-weight:bold}
+.progress{height:13px;background:#eee;border-radius:20px;overflow:hidden;margin:12px 0 25px}
+.progress div{height:100%;background:linear-gradient(90deg,#ef4a9c,#7b63e9);transition:.3s}
+.question{
+  background:#fff7fc;border:2px solid #f7c6df;border-radius:25px;
+  padding:28px;text-align:center;margin:20px 0;
+}
+.question .q{font-size:clamp(25px,7vw,42px);font-weight:bold;margin:10px}
+.answer{
+  max-width:350px;display:block;margin:18px auto;text-align:center;
+  font-size:28px;border:3px solid #ddd;
+}
+.btn{
+  border:0;border-radius:18px;padding:14px 25px;font-size:18px;
+  font-weight:bold;cursor:pointer;margin:5px;background:#f1effb;
+}
+.primary{background:#e94392;color:white}
+.next{background:#705ce9;color:white}
+.feedback{min-height:30px;font-size:20px;font-weight:bold;margin:10px}
+.score{font-size:70px;font-weight:bold;color:#e43d8d}
+.hidden{display:none!important}
+.result-icon{font-size:70px}
+.review{background:#fafafa;border-radius:16px;padding:12px;margin:8px 0;text-align:left}
+.good{color:#079b70}.bad{color:#dc3d65}
+@media(max-width:600px){
+ .info-grid{grid-template-columns:1fr}
+ .card{padding:18px}
+ .mode{font-size:19px}
+}
+
+.ai-box{background:linear-gradient(135deg,#f3efff,#fff4fb);border:2px solid #ddd2ff;border-radius:24px;padding:20px;margin-top:18px;text-align:left}
+.ai-title{font-size:24px;font-weight:bold;color:#6448d8;margin-bottom:8px}
+.ai-badge{display:inline-block;background:#6b55e8;color:white;border-radius:20px;padding:6px 12px;font-size:13px;margin-bottom:10px}
+.analysis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.analysis-stat{background:white;border-radius:16px;padding:13px;text-align:center;border:1px solid #eee}
+.analysis-stat b{display:block;font-size:25px;color:#5e51cf}
+.skill-card{background:white;border-radius:16px;padding:14px;margin:9px 0;border-left:6px solid #8a70e8}
+.skill-card strong{font-size:18px}
+.recommend{background:#fff;border-radius:16px;padding:15px;margin-top:12px}
+.practice-question{background:#fff;border:1px solid #eee;border-radius:14px;padding:12px;margin:7px 0}
+.ai-action{background:#6b55e8;color:#fff;border:0;border-radius:16px;padding:13px 18px;font-size:17px;font-weight:bold;cursor:pointer;margin-top:10px}
+@media(max-width:600px){.analysis-grid{grid-template-columns:1fr 1fr}}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🧮 คณิตศาสตร์ ป.5</h1>
+    <p>เรื่อง จำนวนคละและเศษส่วน</p>
+    <div class="badges">
+      <span class="badge">🎓 นักเรียน</span>
+      <span class="badge">⭐ <span id="headerScore">0</span> คะแนน</span>
+      <span class="badge">✨ เรียนสนุก ฝึกฝนสม่ำเสมอ</span>
+    </div>
+  </div>
+
+  <section id="home" class="card center">
+    <div style="font-size:48px">🪄</div>
+    <h2>ตะลุยโจทย์จำนวนคละและเศษส่วน!</h2>
+    <p class="subtitle">เลือกโหมดการเล่นที่ต้องการเพื่อเริ่มฝึกฝน</p>
+
+    <div class="info-grid">
+      <input id="name" placeholder="ชื่อ-นามสกุล">
+      <input id="className" placeholder="ชั้น เช่น ป.5/1">
+      <input id="number" placeholder="เลขที่" type="number" min="1">
+    </div>
+
+    <button class="mode pink" onclick="startGame(10)">
+      📝 ใบงาน 10 ข้อ
+      <small>โจทย์พื้นฐานจากบทเรียน</small>
+    </button>
+    <button class="mode green" onclick="startGame(150)">
+      ☑️ ชุดใหญ่ 150 ข้อ
+      <small>ฝึกจำนวนคละและเศษส่วน 150 ข้อ</small>
+    </button>
+    <button class="mode purple" onclick="startGame(Infinity)">
+      🎮 โหมดไร้ขีดจำกัด
+      <small>สุ่มโจทย์ฝึกทักษะไปเรื่อย ๆ</small>
+    </button>
+  </section>
+
+  <section id="game" class="card hidden">
+    <div class="topbar">
+      <span class="pill">👤 <span id="player"></span></span>
+      <span class="pill">⭐ คะแนน: <span id="score">0</span></span>
+      <span class="pill">ข้อ <span id="questionNo">1</span>/<span id="totalText">10</span></span>
+    </div>
+    <div class="progress"><div id="bar" style="width:0%"></div></div>
+
+    <div class="question">
+      <div style="font-size:18px;color:#777">จงหาคำตอบ (พิมพ์เป็นเศษส่วนหรือจำนวนคละ)</div>
+      <div class="q" id="question">2.5 × 3 = ?</div>
+      <input id="answer" class="answer" inputmode="decimal" placeholder="เช่น 7/3 หรือ 2 1/3">
+      <div id="feedback" class="feedback"></div>
+      <button id="checkBtn" class="btn primary" onclick="checkAnswer()">ตรวจคำตอบ ✓</button>
+      <button id="nextBtn" class="btn next hidden" onclick="nextQuestion()">ข้อถัดไป ➜</button>
+    </div>
+  </section>
+
+  <section id="result" class="card center hidden">
+    <div class="result-icon">🏆</div>
+    <h2>เก่งมาก!</h2>
+    <p id="resultPlayer"></p>
+    <div class="score"><span id="finalScore">0</span></div>
+    <p id="summary"></p>
+    <div id="review"></div>
+    
+<div id="aiAnalysis" class="ai-box">
+  <div class="ai-badge">🤖 SMART AI LEARNING ANALYZER</div>
+  <div class="ai-title">AI วิเคราะห์ผลการเรียนและแนะนำการฝึก</div>
+  <p id="aiSummary">กำลังวิเคราะห์คำตอบของนักเรียน...</p>
+  <div class="analysis-grid">
+    <div class="analysis-stat"><b id="aiAccuracy">0%</b>ความแม่นยำ</div>
+    <div class="analysis-stat"><b id="aiCorrect">0</b>ข้อถูก</div>
+    <div class="analysis-stat"><b id="aiWrong">0</b>ข้อที่ควรฝึก</div>
+  </div>
+  <div id="skillAnalysis"></div>
+  <div class="recommend">
+    <strong>💡 คำแนะนำจาก AI</strong>
+    <p id="aiRecommendation"></p>
+    <button class="ai-action" onclick="generateExtraPractice()">🪄 สร้างแบบฝึกเพิ่มเติมให้ฉัน</button>
+  </div>
+  <div id="extraPractice" class="hidden"></div>
+</div>
+
+<button class="btn primary" onclick="goHome()">🏠 กลับหน้าแรก</button>
+  </section>
+</div>
+
+<script>
+let total=10, unlimited=false, current=0, score=0, answered=false;
+let currentAnswer=null, currentDisplay="", currentType="", history=[];
+
+function cleanDecimal(n){
+  return Number(Number(n).toFixed(10));
+}
+function rand(min,max){
+  return Math.floor(Math.random()*(max-min+1))+min;
+}
+function gcd(a,b){
+  a=Math.abs(a); b=Math.abs(b);
+  while(b){let t=a%b;a=b;b=t;}
+  return a||1;
+}
+function frac(n,d){
+  if(d<0){n=-n;d=-d;}
+  const g=gcd(n,d);
+  return {n:n/g,d:d/g};
+}
+function mixedString(n,d){
+  const sign=n<0?-1:1; n=Math.abs(n);
+  const whole=Math.floor(n/d), rem=n%d;
+  if(rem===0) return String(whole*sign);
+  if(whole===0) return `${n*sign}/${d}`;
+  return `${whole*sign} ${rem}/${d}`;
+}
+function fracString(f){ return f.d===1 ? String(f.n) : `${f.n}/${f.d}`; }
+
+function makeQuestion(){
+  const type=rand(1,4);
+  if(type===1){
+    const d=rand(2,9), whole=rand(1,5), rem=rand(1,d-1);
+    const n=whole*d+rem;
+    return {type:"เศษเกิน → จำนวนคละ",text:`${n}/${d} = จำนวนคละเท่าไร?`,answer:frac(n,d),display:mixedString(n,d)};
+  }
+  if(type===2){
+    const d=rand(2,9), whole=rand(1,6), rem=rand(1,d-1);
+    const n=whole*d+rem;
+    return {type:"จำนวนคละ → เศษเกิน",text:`${whole} ${rem}/${d} = เศษเกินเท่าไร?`,answer:frac(n,d),display:`${n}/${d}`};
+  }
+  if(type===3){
+    const d=rand(3,10), a=rand(1,d-1), b=rand(1,d-1);
+    const f=frac(a+b,d);
+    return {type:"การบวกเศษส่วน",text:`${a}/${d} + ${b}/${d} = ?`,answer:f,display:mixedString(f.n,f.d)};
+  }
+  const d=rand(3,10), a=rand(1,d-1), b=rand(1,a);
+  const f=frac(a-b,d);
+  return {type:"การลบเศษส่วน",text:`${a}/${d} - ${b}/${d} = ?`,answer:f,display:mixedString(f.n,f.d)};
+}
+function startGame(t){
+  const name=document.getElementById("name").value.trim() || "นักเรียน";
+  total=t; unlimited=(t===Infinity); current=0; score=0; history=[];
+  document.getElementById("player").textContent=name;
+  document.getElementById("score").textContent=score;
+  document.getElementById("headerScore").textContent=score;
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("result").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  document.getElementById("totalText").textContent=unlimited?"∞":total;
+  showQuestion();
+}
+function showQuestion(){
+  answered=false;
+  const q=makeQuestion();
+  currentAnswer=q.answer;
+  currentDisplay=q.display;
+  currentType=q.type;
+  document.getElementById("question").textContent=q.text;
+  document.getElementById("questionNo").textContent=current+1;
+  document.getElementById("answer").value="";
+  document.getElementById("feedback").textContent="";
+  document.getElementById("feedback").className="feedback";
+  document.getElementById("checkBtn").classList.remove("hidden");
+  document.getElementById("nextBtn").classList.add("hidden");
+  document.getElementById("answer").disabled=false;
+  updateProgress();
+  setTimeout(()=>document.getElementById("answer").focus(),50);
+}
+function updateProgress(){
+  const pct=unlimited ? 0 : (current/total)*100;
+  document.getElementById("bar").style.width=pct+"%";
+}
+function parseFraction(v){
+  v=String(v).trim().replace(/,/g,".");
+  if(!v) return null;
+  // จำนวนคละ เช่น 2 1/3
+  let m=v.match(/^(-?\d+)\s+(\d+)\/(\d+)$/);
+  if(m){
+    const whole=parseInt(m[1]), rem=parseInt(m[2]), d=parseInt(m[3]);
+    if(d===0 || rem<0 || rem>=d) return null;
+    const sign=whole<0?-1:1;
+    return frac(whole*d+sign*rem,d);
+  }
+  // เศษส่วน เช่น 7/3
+  m=v.match(/^(-?\d+)\/(\d+)$/);
+  if(m){
+    const n=parseInt(m[1]), d=parseInt(m[2]);
+    if(d===0) return null;
+    return frac(n,d);
+  }
+  // จำนวนเต็ม
+  if(/^-?\d+$/.test(v)) return frac(parseInt(v),1);
+  return null;
+}
+function sameFraction(a,b){
+  return a && b && a.n===b.n && a.d===b.d;
+}
+function checkAnswer(){
+  if(answered)return;
+  const input=document.getElementById("answer");
+  const value=parseFraction(input.value);
+  if(!value){
+    document.getElementById("feedback").textContent="⚠️ กรุณาพิมพ์เป็นเศษส่วน เช่น 7/3 หรือจำนวนคละ เช่น 2 1/3";
+    return;
+  }
+  answered=true;
+  const correct=sameFraction(value,currentAnswer);
+  if(correct){
+    score++;
+    document.getElementById("feedback").textContent="🎉 ถูกต้อง เก่งมาก!";
+    document.getElementById("feedback").className="feedback good";
+  }else{
+    document.getElementById("feedback").textContent=`❌ ยังไม่ถูก คำตอบคือ ${currentDisplay}`;
+    document.getElementById("feedback").className="feedback bad";
+  }
+  history.push({
+    question:document.getElementById("question").textContent,
+    type: currentType,
+    value: input.value,
+    currentAnswer: currentDisplay,
+    correct
+  });
+  document.getElementById("score").textContent=score;
+  document.getElementById("headerScore").textContent=score;
+  document.getElementById("checkBtn").classList.add("hidden");
+  document.getElementById("nextBtn").classList.remove("hidden");
+  input.disabled=true;
+  if(!unlimited && current===total-1){
+    document.getElementById("nextBtn").textContent="ดูผลคะแนน 🏆";
+  }
+}
+function nextQuestion(){
+  if(!answered)return;
+  if(!unlimited && current>=total-1){
+    finishGame(); return;
+  }
+  current++;
+  showQuestion();
+}
+function finishGame(){
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+  const name=document.getElementById("name").value.trim() || "นักเรียน";
+  document.getElementById("resultPlayer").textContent=`${name} • ${score}/${total} คะแนน`;
+  document.getElementById("finalScore").textContent=score;
+  const pct=Math.round(score/total*100);
+  analyzeLearning();
+  document.getElementById("summary").textContent=
+    pct>=80 ? `🌟 ยอดเยี่ยม! ได้ ${pct}%` :
+    pct>=50 ? `😊 ทำได้ดี! ได้ ${pct}% ลองฝึกอีกนิดนะ` :
+    `💪 ได้ ${pct}% ฝึกเพิ่มอีกนิดแล้วจะเก่งขึ้นแน่นอน`;
+  document.getElementById("review").innerHTML=history.map((x,i)=>
+    `<div class="review ${x.correct?'good':'bad'}">
+      ข้อ ${i+1}: ${x.question}<br>
+      คำตอบของคุณ: ${x.value} ${x.correct?'✅':'❌'} 
+      ${x.correct?'':'| คำตอบที่ถูก: '+x.currentAnswer}
+    </div>`).join("");
+}
+
+function analyzeLearning(){
+  const totalDone=history.length;
+  const wrong=history.filter(x=>!x.correct);
+  const correct=totalDone-wrong.length;
+  const accuracy=totalDone?Math.round(correct/totalDone*100):0;
+  const counts={};
+  const wrongCounts={};
+  history.forEach(x=>{
+    counts[x.type]=(counts[x.type]||0)+1;
+    if(!x.correct) wrongCounts[x.type]=(wrongCounts[x.type]||0)+1;
+  });
+
+  const skills=[
+    "เศษเกิน → จำนวนคละ",
+    "จำนวนคละ → เศษเกิน",
+    "การบวกเศษส่วน",
+    "การลบเศษส่วน"
+  ];
+  const weak=skills.map(skill=>({
+    skill,
+    total:counts[skill]||0,
+    wrong:wrongCounts[skill]||0
+  })).sort((a,b)=>(b.wrong-b.total*0.01)-(a.wrong-a.total*0.01));
+
+  document.getElementById("aiAccuracy").textContent=accuracy+"%";
+  document.getElementById("aiCorrect").textContent=correct;
+  document.getElementById("aiWrong").textContent=wrong.length;
+
+  let summary="";
+  if(accuracy>=90) summary="🌟 ผลงานยอดเยี่ยม นักเรียนมีความเข้าใจเนื้อหาโดยรวมดีมาก AI แนะนำให้เพิ่มโจทย์ประยุกต์เพื่อท้าทายความสามารถ";
+  else if(accuracy>=70) summary="😊 ทำได้ดี นักเรียนมีพื้นฐานค่อนข้างดี แต่ยังมีบางทักษะที่ควรฝึกซ้ำเพื่อให้แม่นยำขึ้น";
+  else if(accuracy>=50) summary="📚 นักเรียนมีพื้นฐานบางส่วนแล้ว แต่ควรฝึกทักษะที่ผิดบ่อยเป็นรายเรื่อง";
+  else summary="💪 ควรทบทวนพื้นฐานจำนวนคละและเศษส่วนทีละขั้น แล้วฝึกโจทย์เพิ่มเติมแบบง่ายไปยาก";
+  document.getElementById("aiSummary").textContent=summary;
+
+  const skillHTML=weak.map(x=>{
+    const rate=x.total?Math.round((x.total-x.wrong)/x.total*100):0;
+    const status=x.total===0?"ยังไม่มีข้อมูล":rate>=80?"ทำได้ดี":rate>=60?"ควรฝึกเพิ่ม":"ควรทบทวน";
+    return `<div class="skill-card">
+      <strong>${x.skill}</strong><br>
+      <span>ทำ ${x.total} ข้อ • ผิด ${x.wrong} ข้อ • ความแม่นยำ ${rate}%</span>
+      <br><b>${status}</b>
+    </div>`;
+  }).join("");
+  document.getElementById("skillAnalysis").innerHTML=skillHTML;
+
+  const weakest=weak[0];
+  let rec;
+  if(weakest && weakest.total>0 && weakest.wrong>0)
+    rec=`AI พบว่าควรเน้นเรื่อง “${weakest.skill}” เพราะเป็นทักษะที่ผิดบ่อยที่สุด จึงสร้างแบบฝึกเฉพาะเรื่องให้ได้`;
+  else
+    rec="AI ยังพบจุดอ่อนที่ชัดเจนไม่ได้ แนะนำให้ทำแบบฝึกเพิ่มเติมเพื่อเก็บข้อมูลและพัฒนาความแม่นยำ";
+  document.getElementById("aiRecommendation").textContent=rec;
+  window.aiWeakSkill=weakest && weakest.total>0 ? weakest.skill : "ผสม";
+}
+
+function makePracticeFor(skill){
+  let q;
+  if(skill==="เศษเกิน → จำนวนคละ"){
+    const d=rand(3,9), whole=rand(1,5), rem=rand(1,d-1), n=whole*d+rem;
+    q={text:`${n}/${d} = จำนวนคละเท่าไร?`,answer:mixedString(n,d)};
+  }else if(skill==="จำนวนคละ → เศษเกิน"){
+    const d=rand(3,9), whole=rand(1,5), rem=rand(1,d-1), n=whole*d+rem;
+    q={text:`${whole} ${rem}/${d} = เศษเกินเท่าไร?`,answer:`${n}/${d}`};
+  }else if(skill==="การบวกเศษส่วน"){
+    const d=rand(3,10),a=rand(1,d-1),b=rand(1,d-1),f=frac(a+b,d);
+    q={text:`${a}/${d} + ${b}/${d} = ?`,answer:mixedString(f.n,f.d)};
+  }else if(skill==="การลบเศษส่วน"){
+    const d=rand(3,10),a=rand(1,d-1),b=rand(1,a),f=frac(a-b,d);
+    q={text:`${a}/${d} - ${b}/${d} = ?`,answer:mixedString(f.n,f.d)};
+  }else{
+    return makePracticeFor(["เศษเกิน → จำนวนคละ","จำนวนคละ → เศษเกิน","การบวกเศษส่วน","การลบเศษส่วน"][rand(0,3)]);
+  }
+  return q;
+}
+function generateExtraPractice(){
+  const skill=window.aiWeakSkill||"ผสม";
+  const box=document.getElementById("extraPractice");
+  const qs=[];
+  for(let i=0;i<5;i++) qs.push(makePracticeFor(skill));
+  box.classList.remove("hidden");
+  box.innerHTML=`<div class="ai-title" style="font-size:21px;margin-top:18px">📝 แบบฝึกเพิ่มเติมจาก AI</div>
+  <p>เน้นทักษะ: <strong>${skill}</strong> • 5 ข้อ</p>`+
+  qs.map((q,i)=>`<div class="practice-question"><strong>ข้อ ${i+1}</strong> ${q.text}<br><span style="color:#777">เฉลย: ${q.answer}</span></div>`).join("");
+}
+function goHome(){
+  document.getElementById("result").classList.add("hidden");
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("home").classList.remove("hidden");
+}
+document.getElementById("answer").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){
+    if(!answered)checkAnswer(); else nextQuestion();
+  }
+});
+</script>
+</body>
+</html>

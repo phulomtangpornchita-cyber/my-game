@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AR คว้าคำควบกล้ำ - ภาษาไทย ป.2</title>
+    
+    <!-- Tailwind CSS for Responsive UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts for Cute Thai Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Mali:wght@600;700&display=swap" rel="stylesheet">
+
+    <!-- MediaPipe Hands and Camera Utils via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            font-family: 'Mali', 'Kanit', sans-serif;
+            background-color: #0f172a;
+            color: #ffffff;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Claymorphism card styles for 3D soft pastel look */
+        .clay-card {
+            background: linear-gradient(145deg, #ffffff, #f0e6ff);
+            border-radius: 24px;
+            box-shadow: 
+                8px 8px 16px rgba(0, 0, 0, 0.25),
+                inset -4px -4px 8px rgba(0, 0, 0, 0.1),
+                inset 4px 4px 8px rgba(255, 255, 255, 0.9);
+            border: 4px solid #ffffff;
+            transition: transform 0.1s ease-out;
+        }
+
+        /* Glassmorphism HUD overlay */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Glowing text effects */
+        .text-glow {
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.8), 0 0 20px rgba(168, 85, 247, 0.6);
+        }
+
+        /* Custom animation pulses */
+        @keyframes gentle-pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+
+        .animate-gentle {
+            animation: gentle-pulse 2s infinite ease-in-out;
+        }
+
+        /* Canvas fit container */
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Hidden video feed used as MediaPipe input */
+        #webcam-video {
+            display: none;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col justify-between items-center w-full h-full select-none">
+
+    <!-- Hidden Video Element for MediaPipe -->
+    <video id="webcam-video" playsinline></video>
+
+    <!-- Main Canvas for Video Mirror + Neon Hand + 3D Cards -->
+    <div class="absolute inset-0 w-full h-full z-0 overflow-hidden">
+        <canvas id="game-canvas"></canvas>
+    </div>
+
+    <!-- HUD Header (Top Overlay) -->
+    <header class="relative z-10 w-full max-w-5xl px-4 pt-3 pb-2 flex justify-between items-center pointer-events-none">
+        
+        <!-- Game Title Badge -->
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-2 border-2 border-purple-400/40">
+            <span class="text-2xl">✨</span>
+            <div>
+                <h1 class="text-lg md:text-xl font-extrabold bg-gradient-to-r from-yellow-300 via-pink-300 to-purple-300 bg-clip-text text-transparent">
+                    AR คว้าคำควบกล้ำ
+                </h1>
+                <p class="text-[10px] md:text-xs text-purple-200 font-sans">วิชาภาษาไทย ป.2 (คำควบกล้ำแท้)</p>
+            </div>
+        </div>
+
+        <!-- Target Progress Counter -->
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3 border-2 border-cyan-400/40">
+            <div class="text-center">
+                <div class="text-[10px] md:text-xs text-cyan-200">สะสมคำแท้</div>
+                <div id="progress-text" class="text-xl md:text-2xl font-black text-cyan-300">0 / 8</div>
+            </div>
+            <div class="w-12 h-2 bg-slate-700/80 rounded-full overflow-hidden border border-cyan-400/50 hidden md:block">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 w-0 transition-all duration-300"></div>
+            </div>
+        </div>
+
+        <!-- Score & Combo Panel -->
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3 border-2 border-amber-400/40">
+            <div class="text-right">
+                <div class="text-[10px] md:text-xs text-amber-200">คะแนน</div>
+                <div id="score-text" class="text-xl md:text-2xl font-black text-amber-300">0</div>
+            </div>
+            <div id="combo-badge" class="hidden md:flex flex-col items-center justify-center bg-gradient-to-br from-amber-500 to-orange-600 px-2.5 py-1 rounded-xl text-xs font-bold text-white shadow-lg animate-bounce">
+                <span id="combo-count">2x</span>
+                <span class="text-[8px]">COMBO</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Floating Toast Feedback Banner (Center Alert) -->
+    <div id="feedback-banner" class="absolute top-20 z-20 pointer-events-none transform -translate-y-10 opacity-0 transition-all duration-300 ease-out flex items-center gap-2 px-6 py-3 rounded-full text-lg md:text-xl font-extrabold shadow-2xl">
+        <span id="feedback-icon" class="text-2xl">🎉</span>
+        <span id="feedback-msg">ถูกต้อง!</span>
+    </div>
+
+    <!-- Mode Toggle & Camera Switch Button Bar -->
+    <div class="relative z-10 mb-3 flex gap-2 pointer-events-auto">
+        <button id="toggle-input-btn" class="glass-panel hover:bg-slate-800/80 text-xs md:text-sm px-4 py-2 rounded-xl border border-white/30 flex items-center gap-2 transition active:scale-95">
+            <span id="input-mode-icon">🖐️</span>
+            <span id="input-mode-label">สลับเป็นโหมดเมาส์ / สัมผัส</span>
+        </button>
+        <button id="recenter-btn" class="glass-panel hover:bg-slate-800/80 text-xs md:text-sm px-3 py-2 rounded-xl border border-white/30 transition active:scale-95" title="คำอธิบายการเล่น">
+            ❓ วิธีเล่น
+        </button>
+    </div>
+
+    <!-- Instructions Overlay Modal -->
+    <div id="instructions-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 transition-opacity duration-300">
+        <div class="glass-panel max-w-md w-full p-6 rounded-3xl border-2 border-purple-400/50 text-center relative shadow-2xl">
+            <div class="text-4xl mb-2">🖐️✨</div>
+            <h2 class="text-2xl font-extrabold bg-gradient-to-r from-yellow-300 to-pink-300 bg-clip-text text-transparent mb-3">
+                วิธีเล่น "AR คว้าคำควบกล้ำ"
+            </h2>
+            
+            <div class="text-left text-sm space-y-3 text-slate-200 bg-slate-900/60 p-4 rounded-2xl border border-white/10 mb-5">
+                <div class="flex items-start gap-2">
+                    <span class="text-lg">1️⃣</span>
+                    <span><strong>กางมือเล็ง:</strong> ยื่นมือส่องกล้อง (หรือใช้เมาส์/นิ้วแตะ) เล็งไปที่การ์ดคำ</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-lg">2️⃣</span>
+                    <span><strong>อ่านคำก่อน:</strong> การ์ดคำทุกใบหน้าตาเหมือนกัน! ต้องอ่านคำให้ดีว่าเป็น <strong>"คำควบกล้ำแท้"</strong> (กร, กล, กว, คร, คล, คว, ปร, ปล, พร, ตร) หรือไม่</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-lg">3️⃣</span>
+                    <span><strong>กำมือคว้า:</strong> เมื่อมั่นใจ ให้ <strong>"กำมือ"</strong> เพื่อคว้าคำที่เล็งไว้!</span>
+                </div>
+                <div class="flex items-start gap-2 text-emerald-300">
+                    <span class="text-lg">🎯</span>
+                    <span><strong>เป้าหมาย:</strong> คว้าคำควบกล้ำแท้ให้ครบ 8 คำเพื่อชนะ! (เลือกผิดไม่เสียหัวใจ)</span>
+                </div>
+            </div>
+
+            <button id="start-game-btn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-purple-500 via-pink-500 to-amber-500 text-white font-extrabold text-lg shadow-lg hover:brightness-110 active:scale-95 transition">
+                เริ่มเล่นเลย! 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="win-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="glass-panel max-w-md w-full p-6 rounded-3xl border-2 border-amber-400/60 text-center relative shadow-2xl animate-gentle">
+            <div class="text-5xl mb-2">🏆</div>
+            <h2 class="text-3xl font-extrabold text-amber-300 mb-1">ยอดเยี่ยมมาก!</h2>
+            <p class="text-xs text-purple-200 mb-4">เก่งมาก! หนูจำแนกคำควบกล้ำแท้ได้ถูกต้อง</p>
+
+            <!-- Star Rating Display -->
+            <div id="star-rating" class="flex justify-center items-center gap-2 text-4xl mb-4">
+                <span class="text-amber-400 drop-shadow-md">★</span>
+                <span id="star-2" class="text-amber-400 drop-shadow-md">★</span>
+                <span id="star-3" class="text-amber-400 drop-shadow-md">★</span>
+            </div>
+
+            <!-- Stats Box -->
+            <div class="bg-slate-900/80 p-4 rounded-2xl border border-white/10 mb-6 space-y-2 text-sm">
+                <div class="flex justify-between items-center text-slate-300">
+                    <span>คะแนนรวมทั้งหมด:</span>
+                    <span id="final-score" class="text-xl font-extrabold text-amber-300">0</span>
+                </div>
+                <div class="flex justify-between items-center text-slate-300">
+                    <span>คอมโบสูงสุด:</span>
+                    <span id="max-combo" class="text-lg font-bold text-cyan-300">0x</span>
+                </div>
+                <div class="flex justify-between items-center text-slate-300">
+                    <span>ความแม่นยำ:</span>
+                    <span id="accuracy-text" class="text-lg font-bold text-emerald-300">100%</span>
+                </div>
+            </div>
+
+            <button id="restart-game-btn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-lg shadow-lg hover:brightness-110 active:scale-95 transition">
+                เล่นอีกครั้ง 🔄
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Pure Web Audio API Sound Synthesizer (No external audio files needed)
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playCorrect() {
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                // High cheerful chime sequence
+                const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                freqs.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.3);
+                });
+            }
+
+            playIncorrect() {
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                // Soft non-punishing boop sound
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.25);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playGrab() {
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.08);
+
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playVictory() {
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [440, 554.37, 659.25, 880, 1108.73];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+
+                    gain.gain.setValueAtTime(0.25, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.5);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.5);
+                });
+            }
+        }
+
+        const soundEngine = new SoundEngine();
+
+        /**
+         * Thai Words Vocabulary Bank for Grade 2 (คำควบกล้ำแท้ vs คำลวง)
+         */
+        const TRUE_BLENDS = [
+            'กรอบ', 'กราบ', 'กลอง', 'กวาง', 'ครู', 'ครัว', 
+            'คลอง', 'ควาย', 'ปลา', 'ปรับ', 'ประตู', 'พระ', 
+            'พร้อม', 'ตรง', 'ตรา', 'ขวาน', 'กวาด', 'แปรง', 
+            'พริก', 'คลื่น', 'เพลิง', 'กวัก', 'ปลูก'
+        ];
+
+        const DISTRACTOR_WORDS = [
+            'หนู', 'หมา', 'ขนม', 'ตลาด', 'กบ', 'สนาม', 
+            'อร่อย', 'สมอง', 'หมู', 'หมี', 'ฉลาด', 'จรวด', 
+            'ตลิ่ง', 'ขยะ', 'ถนอม', 'ตลับ', 'จมูก', 'ผงก'
+        ];
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const videoElement = document.getElementById('webcam-video');
+
+        // Game State Variables
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let correctCaptured = 0;
+        let totalAttempts = 0;
+        let correctAttempts = 0;
+        const TARGET_CORRECT_COUNT = 8;
+
+        let isGameActive = false;
+        let useMouseMode = false;
+
+        // Hand Tracking State
+        let handLandmarks = null;
+        let isHandGrabbing = false;
+        let lastGrabState = false;
+        let handPos = { x: width / 2, y: height / 2 };
+
+        // Mouse/Touch fallback coordinates
+        let mousePos = { x: width / 2, y: height / 2 };
+        let isMouseDown = false;
+
+        // Particles for celebratory effects
+        let particles = [];
+
+        // Floating Word Cards
+        let cards = [];
+        const MAX_CARDS_ON_SCREEN = 5;
+
+        // Resize Canvas dynamically
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class WordCard {
+            constructor(word, isTrueBlend) {
+                this.word = word;
+                this.isTrueBlend = isTrueBlend;
+                
+                // Spawn safely within canvas margins
+                this.radiusX = Math.min(width, height) * 0.12; // Adaptive size
+                if (this.radiusX < 65) this.radiusX = 65;
+                if (this.radiusX > 110) this.radiusX = 110;
+                this.radiusY = this.radiusX * 0.55;
+
+                this.x = Math.random() * (width - this.radiusX * 3) + this.radiusX * 1.5;
+                this.y = Math.random() * (height - this.radiusY * 3 - 160) + this.radiusY * 1.5 + 80;
+
+                // Slow gentle floating velocity
+                const speed = 0.8 + Math.random() * 0.6;
+                const angle = Math.random() * Math.PI * 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+
+                this.scale = 1;
+                this.targetScale = 1;
+                this.bobPhase = Math.random() * Math.PI * 2;
+                this.highlighted = false;
+            }
+
+            update() {
+                // Drift physics
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Bounce off boundaries
+                const minX = this.radiusX + 15;
+                const maxX = width - this.radiusX - 15;
+                const minY = this.radiusY + 80; // Below header
+                const maxY = height - this.radiusY - 60; // Above footer
+
+                if (this.x < minX || this.x > maxX) this.vx *= -1;
+                if (this.y < minY || this.y > maxY) this.vy *= -1;
+
+                // Keep inside bounds
+                this.x = Math.max(minX, Math.min(maxX, this.x));
+                this.y = Math.max(minY, Math.min(maxY, this.y));
+
+                // Smooth scale transition
+                this.scale += (this.targetScale - this.scale) * 0.2;
+                this.bobPhase += 0.03;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y + Math.sin(this.bobPhase) * 4);
+                ctx.scale(this.scale, this.scale);
+
+                const w = this.radiusX * 2;
+                const h = this.radiusY * 2;
+                const r = h / 2; // Pill rounded shape
+
+                // All cards look IDENTICAL! (Soft Pastel Clay look with subtle shadow)
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+                ctx.shadowBlur = this.highlighted ? 25 : 15;
+                ctx.shadowOffsetY = 8;
+
+                // Base Card Shape Gradient (Uniform Clay Pastel Violet-Pink)
+                const grad = ctx.createLinearGradient(-w/2, -h/2, w/2, h/2);
+                if (this.highlighted) {
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.5, '#fef08a'); // Soft glowing yellow highlight when targeted
+                    grad.addColorStop(1, '#fde047');
+                } else {
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.5, '#f5f3ff');
+                    grad.addColorStop(1, '#e0e7ff');
+                }
+
+                // Fill Rounded Card Outer Body
+                ctx.beginPath();
+                ctx.roundRect(-w/2, -h/2, w, h, r);
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                // Reset shadow for inner 3D highlights
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+
+                // Card Outer Border (Thick clay border)
+                ctx.lineWidth = this.highlighted ? 6 : 4;
+                ctx.strokeStyle = this.highlighted ? '#f59e0b' : '#ffffff';
+                ctx.stroke();
+
+                // Inner 3D Inset Bevel Light Rim
+                ctx.beginPath();
+                ctx.roundRect(-w/2 + 4, -h/2 + 4, w - 8, h - 8, r - 2);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.stroke();
+
+                // Large Clear Thai Text
+                const fontSize = Math.floor(h * 0.48);
+                ctx.font = `800 ${fontSize}px 'Mali', 'Kanit', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // Text Shadow for Depth
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.15)';
+                ctx.fillText(this.word, 2, 2);
+
+                // Main Dark Text
+                ctx.fillStyle = '#1e1b4b';
+                ctx.fillText(this.word, 0, 0);
+
+                ctx.restore();
+            }
+
+            containsPoint(px, py) {
+                // Elliptical distance check
+                const dx = (px - this.x) / (this.radiusX * 1.1);
+                const dy = (py - this.y) / (this.radiusY * 1.1);
+                return (dx * dx + dy * dy) <= 1.0;
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.radius = Math.random() * 6 + 4;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.03 + 0.02;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function createExplosion(x, y, isSuccess) {
+            const colors = isSuccess 
+                ? ['#4ade80', '#22c55e', '#facc15', '#38bdf8', '#f472b6'] 
+                : ['#cbd5e1', '#94a3b8', '#64748b'];
+            
+            const count = isSuccess ? 25 : 12;
+            for (let i = 0; i < count; i++) {
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        function spawnCard() {
+            if (cards.length >= MAX_CARDS_ON_SCREEN) return;
+
+            // Decide whether to spawn a true blend word or distractor
+            const currentTrueCount = cards.filter(c => c.isTrueBlend).length;
+            let spawnTrue = false;
+
+            if (currentTrueCount < 2) {
+                spawnTrue = true;
+            } else if (currentTrueCount >= 3) {
+                spawnTrue = false;
+            } else {
+                spawnTrue = Math.random() < 0.55;
+            }
+
+            let wordList = spawnTrue ? TRUE_BLENDS : DISTRACTOR_WORDS;
+            // Filter out words already present on screen
+            const activeWords = cards.map(c => c.word);
+            let availableWords = wordList.filter(w => !activeWords.includes(w));
+
+            if (availableWords.length === 0) availableWords = wordList;
+
+            const selectedWord = availableWords[Math.floor(Math.random() * availableWords.length)];
+            cards.push(new WordCard(selectedWord, spawnTrue));
+        }
+
+        function populateCards() {
+            cards = [];
+            for (let i = 0; i < MAX_CARDS_ON_SCREEN; i++) {
+                spawnCard();
+            }
+        }
+
+        /**
+         * Calculates Hand Grab Strength (0.0 = Open, 1.0 = Closed Fist)
+         * Uses finger tip to palm base ratio scaled by palm size S (Wrist-to-Middle MCP distance)
+         */
+        function calculateGrabStrength(landmarks) {
+            if (!landmarks || landmarks.length < 21) return 0;
+
+            const wrist = landmarks[0];
+            const middleMcp = landmarks[9];
+
+            // Palm Scale S = Euclidean distance from Wrist (0) to Middle MCP (9)
+            const palmScale = Math.hypot(wrist.x - middleMcp.x, wrist.y - middleMcp.y);
+            if (palmScale === 0) return 0;
+
+            // Fingertip IDs: Index=8, Middle=12, Ring=16, Pinky=20
+            const tipIds = [8, 12, 16, 20];
+            let totalTipDist = 0;
+
+            tipIds.forEach(id => {
+                const tip = landmarks[id];
+                const dist = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+                totalTipDist += dist;
+            });
+
+            // Average tip-to-wrist ratio relative to palm size
+            const avgRatio = (totalTipDist / 4) / palmScale;
+
+            // Hysteresis threshold logic:
+            // Open hand avgRatio ~ 1.6 - 2.0+
+            // Closed fist avgRatio ~ 0.8 - 1.2
+            return avgRatio;
+        }
+
+        // Hysteresis threshold state parameters
+        const GRAB_CLOSE_THRESHOLD = 1.15; // Ratio below this = Fist Closed
+        const GRAB_OPEN_THRESHOLD = 1.45;  // Ratio above this = Fist Opened
+
+        function updateGrabState(avgRatio) {
+            if (isHandGrabbing) {
+                // Currently closed -> Needs to open past upper threshold to release
+                if (avgRatio > GRAB_OPEN_THRESHOLD) {
+                    isHandGrabbing = false;
+                }
+            } else {
+                // Currently open -> Needs to close past lower threshold to grab
+                if (avgRatio < GRAB_CLOSE_THRESHOLD) {
+                    isHandGrabbing = true;
+                }
+            }
+        }
+
+        function drawNeonHand(ctx, landmarks) {
+            if (!landmarks) return;
+
+            // Hand Joint Connections
+            const connections = [
+                [0,1],[1,2],[2,3],[3,4],        // Thumb
+                [0,5],[5,6],[6,7],[7,8],        // Index
+                [9,10],[10,11],[11,12],         // Middle
+                [13,14],[14,15],[15,16],        // Ring
+                [0,17],[17,18],[18,19],[19,20],  // Pinky
+                [5,9],[9,13],[13,17]             // Palm Transverse
+            ];
+
+            const coords = landmarks.map(lm => ({
+                x: (1 - lm.x) * width, // Mirror x-axis
+                y: lm.y * height
+            }));
+
+            // Wrist to Middle MCP center point for hand cursor anchor
+            const palmCenterX = (coords[0].x + coords[9].x) / 2;
+            const palmCenterY = (coords[0].y + coords[9].y) / 2;
+            handPos = { x: palmCenterX, y: palmCenterY };
+
+            // Dynamic color based on grab state (Neon Cyan = Open, Glowing Gold/Pink = Grabbed)
+            const neonPrimary = isHandGrabbing ? '#f43f5e' : '#38bdf8';
+            const neonGlow = isHandGrabbing ? '#fbbf24' : '#818cf8';
+
+            ctx.save();
+            ctx.shadowColor = neonGlow;
+            ctx.shadowBlur = isHandGrabbing ? 25 : 15;
+
+            // Draw Skeleton Bones
+            connections.forEach(([i, j]) => {
+                ctx.beginPath();
+                ctx.moveTo(coords[i].x, coords[i].y);
+                ctx.lineTo(coords[j].x, coords[j].y);
+                ctx.lineWidth = isHandGrabbing ? 6 : 4;
+                ctx.strokeStyle = neonPrimary;
+                ctx.stroke();
+            });
+
+            // Draw Joint Nodes
+            coords.forEach((pt, idx) => {
+                ctx.beginPath();
+                const r = (idx === 4 || idx === 8 || idx === 12 || idx === 16 || idx === 20) ? 8 : 5;
+                ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = neonGlow;
+                ctx.stroke();
+            });
+
+            // Draw Glowing Grab Indicator Pulse at Hand Center
+            ctx.beginPath();
+            ctx.arc(palmCenterX, palmCenterY, isHandGrabbing ? 28 : 20, 0, Math.PI * 2);
+            ctx.fillStyle = isHandGrabbing ? 'rgba(244, 63, 94, 0.4)' : 'rgba(56, 189, 248, 0.25)';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isHandGrabbing ? '#fbbf24' : '#38bdf8';
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawMouseCursor(ctx) {
+            ctx.save();
+            ctx.shadowColor = isMouseDown ? '#fbbf24' : '#38bdf8';
+            ctx.shadowBlur = 20;
+
+            ctx.beginPath();
+            ctx.arc(mousePos.x, mousePos.y, isMouseDown ? 24 : 18, 0, Math.PI * 2);
+            ctx.fillStyle = isMouseDown ? 'rgba(244, 63, 94, 0.5)' : 'rgba(56, 189, 248, 0.3)';
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = isMouseDown ? '#f43f5e' : '#38bdf8';
+            ctx.stroke();
+
+            // Hand Icon Cursor Center
+            ctx.font = '20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isMouseDown ? '✊' : '🖐️', mousePos.x, mousePos.y);
+
+            ctx.restore();
+        }
+
+        function showFeedback(msg, isSuccess) {
+            const banner = document.getElementById('feedback-banner');
+            const icon = document.getElementById('feedback-icon');
+            const text = document.getElementById('feedback-msg');
+
+            icon.textContent = isSuccess ? '🎉' : '💭';
+            text.textContent = msg;
+
+            banner.className = `absolute top-20 z-20 pointer-events-none transform translate-y-0 opacity-100 transition-all duration-300 ease-out flex items-center gap-2 px-6 py-3 rounded-full text-lg md:text-xl font-extrabold shadow-2xl ${
+                isSuccess 
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white border-2 border-emerald-300' 
+                    : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-2 border-amber-200'
+            }`;
+
+            setTimeout(() => {
+                banner.classList.add('-translate-y-10', 'opacity-0');
+            }, 1400);
+        }
+
+        function updateHUD() {
+            document.getElementById('score-text').textContent = score;
+            document.getElementById('progress-text').textContent = `${correctCaptured} / ${TARGET_CORRECT_COUNT}`;
+            
+            const progressPct = Math.min(100, (correctCaptured / TARGET_CORRECT_COUNT) * 100);
+            document.getElementById('progress-bar').style.width = `${progressPct}%`;
+
+            const comboBadge = document.getElementById('combo-badge');
+            if (combo >= 2) {
+                comboBadge.classList.remove('hidden');
+                document.getElementById('combo-count').textContent = `${combo}x`;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+        }
+
+        function evaluateGrabAt(targetX, targetY) {
+            if (!isGameActive) return;
+
+            // Find closest card to grab point
+            let grabbedCardIndex = -1;
+            let minDistance = Infinity;
+
+            cards.forEach((card, idx) => {
+                if (card.containsPoint(targetX, targetY)) {
+                    const dist = Math.hypot(card.x - targetX, card.y - targetY);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        grabbedCardIndex = idx;
+                    }
+                }
+            });
+
+            if (grabbedCardIndex === -1) return; // No card reached
+
+            const grabbedCard = cards[grabbedCardIndex];
+            totalAttempts++;
+
+            soundEngine.playGrab();
+
+            if (grabbedCard.isTrueBlend) {
+                // CORRECT!
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                correctCaptured++;
+                correctAttempts++;
+
+                const basePoints = 100;
+                const bonus = (combo - 1) * 50;
+                score += basePoints + bonus;
+
+                createExplosion(grabbedCard.x, grabbedCard.y, true);
+                soundEngine.playCorrect();
+
+                const comboMsg = combo > 1 ? ` (คอมโบ ${combo}x!)` : '';
+                showFeedback(`ถูกต้อง! "${grabbedCard.word}" เป็นคำควบกล้ำแท้ ${comboMsg}`, true);
+
+                // Remove grabbed card & replace
+                cards.splice(grabbedCardIndex, 1);
+                setTimeout(spawnCard, 600);
+
+                // Check Win Condition
+                if (correctCaptured >= TARGET_CORRECT_COUNT) {
+                    triggerWin();
+                }
+            } else {
+                // INCORRECT (Friendly Non-punishing Feedback)
+                combo = 0; // Reset combo
+                createExplosion(grabbedCard.x, grabbedCard.y, false);
+                soundEngine.playIncorrect();
+
+                showFeedback(`ยังไม่ใช่~ "${grabbedCard.word}" ไม่ใช่คำควบกล้ำแท้`, false);
+
+                // Gently repulse card away from hand
+                const angle = Math.atan2(grabbedCard.y - targetY, grabbedCard.x - targetX);
+                grabbedCard.vx = Math.cos(angle) * 4;
+                grabbedCard.vy = Math.sin(angle) * 4;
+            }
+
+            updateHUD();
+        }
+
+        function triggerWin() {
+            isGameActive = false;
+            soundEngine.playVictory();
+
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('max-combo').textContent = `${maxCombo}x`;
+
+            const accuracy = totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 100;
+            document.getElementById('accuracy-text').textContent = `${accuracy}%`;
+
+            // Calculate Stars (At least 1 star guaranteed for kids!)
+            let stars = 1;
+            if (accuracy >= 70 && score >= 900) stars = 3;
+            else if (accuracy >= 50 || score >= 800) stars = 2;
+
+            const star2 = document.getElementById('star-2');
+            const star3 = document.getElementById('star-3');
+
+            if (stars < 2) star2.className = 'text-slate-600';
+            else star2.className = 'text-amber-400 drop-shadow-md';
+
+            if (stars < 3) star3.className = 'text-slate-600';
+            else star3.className = 'text-amber-400 drop-shadow-md';
+
+            document.getElementById('win-modal').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            correctCaptured = 0;
+            totalAttempts = 0;
+            correctAttempts = 0;
+
+            updateHUD();
+            populateCards();
+
+            document.getElementById('win-modal').classList.add('hidden');
+            document.getElementById('instructions-modal').classList.add('hidden');
+            isGameActive = true;
+        }
+
+        function gameLoop() {
+            // 1. Clear Screen
+            ctx.clearRect(0, 0, width, height);
+
+            // 2. Draw Camera Feed Mirrored on Canvas
+            if (videoElement.readyState >= 2 && !useMouseMode) {
+                ctx.save();
+                ctx.scale(-1, 1);
+                ctx.drawImage(videoElement, -width, 0, width, height);
+                ctx.restore();
+
+                // Dark Overlay for Contrast
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.fillRect(0, 0, width, height);
+            } else {
+                // Background Gradient for Mouse/No-Camera Mode
+                const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+                bgGrad.addColorStop(0, '#0f172a');
+                bgGrad.addColorStop(0.5, '#1e1b4b');
+                bgGrad.addColorStop(1, '#0f172a');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            // Active Grab Position (Hand or Mouse)
+            const activePos = useMouseMode ? mousePos : handPos;
+            const activeGrab = useMouseMode ? isMouseDown : isHandGrabbing;
+
+            // Trigger Grab Evaluation on Rising Edge (Open -> Close transition)
+            if (activeGrab && !lastGrabState && isGameActive) {
+                evaluateGrabAt(activePos.x, activePos.y);
+            }
+            lastGrabState = activeGrab;
+
+            // 3. Update & Draw Word Cards
+            cards.forEach(card => {
+                // Highlight card if active position is hovering over it
+                card.highlighted = card.containsPoint(activePos.x, activePos.y);
+                card.targetScale = card.highlighted ? 1.12 : 1.0;
+                card.update();
+                card.draw(ctx);
+            });
+
+            // 4. Update & Draw Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.update();
+                p.draw(ctx);
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // 5. Draw Hand Skeleton or Mouse Pointer
+            if (!useMouseMode && handLandmarks) {
+                drawNeonHand(ctx, handLandmarks);
+            } else if (useMouseMode) {
+                drawMouseCursor(ctx);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function setupMediaPipe() {
+            const hands = new Hands({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+
+            hands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.6,
+                minTrackingConfidence: 0.6
+            });
+
+            hands.onResults((results) => {
+                if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                    handLandmarks = results.multiHandLandmarks[0];
+                    const avgRatio = calculateGrabStrength(handLandmarks);
+                    updateGrabState(avgRatio);
+                } else {
+                    handLandmarks = null;
+                    isHandGrabbing = false;
+                }
+            });
+
+            const camera = new Camera(videoElement, {
+                onFrame: async () => {
+                    if (!useMouseMode) {
+                        await hands.send({ image: videoElement });
+                    }
+                },
+                width: 1280,
+                height: 720
+            });
+
+            camera.start().catch((err) => {
+                console.warn('Camera access denied or unequipped. Switching to Mouse/Touch mode automatically.', err);
+                enableMouseMode();
+            });
+        }
+
+        function enableMouseMode() {
+            useMouseMode = true;
+            document.getElementById('input-mode-icon').textContent = '📷';
+            document.getElementById('input-mode-label').textContent = 'สลับเป็นโหมดกล้อง AR';
+        }
+
+        // Mouse and Touch Interaction Handlers
+        window.addEventListener('mousemove', (e) => {
+            mousePos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            soundEngine.init();
+            mousePos = { x: e.clientX, y: e.clientY };
+            isMouseDown = true;
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        // Touch handlers for mobile screen compatibility
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                mousePos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchstart', (e) => {
+            soundEngine.init();
+            if (e.touches.length > 0) {
+                mousePos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                isMouseDown = true;
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            isMouseDown = false;
+        });
+
+        // Button Click Listeners
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            soundEngine.init();
+            resetGame();
+        });
+
+        document.getElementById('restart-game-btn').addEventListener('click', () => {
+            soundEngine.init();
+            resetGame();
+        });
+
+        document.getElementById('recenter-btn').addEventListener('click', () => {
+            document.getElementById('instructions-modal').classList.remove('hidden');
+        });
+
+        document.getElementById('toggle-input-btn').addEventListener('click', () => {
+            soundEngine.init();
+            if (useMouseMode) {
+                useMouseMode = false;
+                document.getElementById('input-mode-icon').textContent = '🖐️';
+                document.getElementById('input-mode-label').textContent = 'สลับเป็นโหมดเมาส์ / สัมผัส';
+            } else {
+                enableMouseMode();
+            }
+        });
+
+        // Initialize Application
+        window.onload = () => {
+            populateCards();
+            setupMediaPipe();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
